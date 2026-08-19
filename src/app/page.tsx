@@ -1,69 +1,96 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { TIMELINE } from "@/data/timeline";
+import type { RegionId } from "@/data/regions";
+import Timeline from "@/components/Timeline";
+import EmpireMap from "@/components/EmpireMap";
+import EventDetail from "@/components/EventDetail";
+import Quiz from "@/components/Quiz";
+
+type Tab = "historia" | "quiz";
 
 export default function Home() {
+  const [tab, setTab] = useState<Tab>("historia");
+  const [seleccionado, setSeleccionado] = useState(0);
+
+  const evento = TIMELINE[seleccionado];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6">
+      <header className="mb-6 text-center">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-600">
+          235 – 480 d.C.
+        </p>
+        <h1 className="mt-1 text-2xl font-bold text-stone-100 sm:text-3xl">
+          La Caída del Imperio Romano
+        </h1>
+        <p className="mx-auto mt-2 max-w-xl text-sm text-stone-400">
+          Explora la línea de tiempo, observa cómo se fragmentó el territorio en el mapa
+          y pon a prueba lo aprendido con el quiz.
+        </p>
+      </header>
+
+      <nav className="mb-6 flex justify-center gap-2">
+        <button
+          onClick={() => setTab("historia")}
+          className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
+            tab === "historia"
+              ? "bg-amber-600 text-stone-950"
+              : "border border-stone-700 text-stone-400 hover:bg-stone-800"
+          }`}
+        >
+          Línea de tiempo
+        </button>
+        <button
+          onClick={() => setTab("quiz")}
+          className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
+            tab === "quiz"
+              ? "bg-amber-600 text-stone-950"
+              : "border border-stone-700 text-stone-400 hover:bg-stone-800"
+          }`}
+        >
+          Quiz
+        </button>
+      </nav>
+
+      {tab === "historia" ? (
+        <div className="flex flex-col gap-6">
+          <Timeline selectedIndex={seleccionado} onSelect={setSeleccionado} />
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
+            <div className="lg:col-span-3">
+              <EmpireMap
+                regionesPerdidas={acumuladoHasta(seleccionado)}
+                dividido={evento.dividido}
+              />
+            </div>
+            <div className="lg:col-span-2">
+              <EventDetail
+                evento={evento}
+                onPrev={() => setSeleccionado((i) => Math.max(0, i - 1))}
+                onNext={() => setSeleccionado((i) => Math.min(TIMELINE.length - 1, i + 1))}
+                hasPrev={seleccionado > 0}
+                hasNext={seleccionado < TIMELINE.length - 1}
+              />
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      ) : (
+        <Quiz />
+      )}
+
+      <footer className="mt-10 text-center text-xs text-stone-600">
+        Contenido con fines educativos, con simplificaciones históricas. Mapa esquemático.
+      </footer>
     </div>
   );
+}
+
+function acumuladoHasta(indice: number): RegionId[] {
+  const perdidas = new Set<RegionId>();
+  for (let i = 0; i <= indice; i++) {
+    TIMELINE[i].regionesPerdidas.forEach((r) => perdidas.add(r));
+  }
+  return Array.from(perdidas);
 }
