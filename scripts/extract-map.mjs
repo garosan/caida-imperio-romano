@@ -1,11 +1,14 @@
 // One-off script: extracts Mediterranean-region country geometry from world-atlas's
 // 50m topojson, merges modern country borders into our 8 historical regions (so e.g.
-// Greece + Albania + Serbia render as one Iliria landmass, no internal borders), and
-// writes the result to src/data/mediterranean.geo.json for the map component to import.
-import { merge } from "topojson-client";
+// Greece + Albania + Serbia render as one Iliria landmass, no internal borders), plus
+// a low-res global landmass outline (as neutral backdrop context, so e.g. the Sahara's
+// straight political borders don't read as a broken/deformed coastline), and writes the
+// result to src/data/mediterranean.geo.json for the map component to import.
+import { merge, feature } from "topojson-client";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const topo = JSON.parse(readFileSync("./node_modules/world-atlas/countries-50m.json", "utf-8"));
+const landTopo = JSON.parse(readFileSync("./node_modules/world-atlas/land-110m.json", "utf-8"));
 
 const REGION_BY_COUNTRY = {
   "United Kingdom": "britannia",
@@ -65,6 +68,9 @@ const features = Object.entries(geometriesByRegion).map(([region, geoms]) => {
   };
 });
 
-const out = { type: "FeatureCollection", features };
+const landGeometry = feature(landTopo, landTopo.objects.land).features[0].geometry;
+landGeometry.coordinates = round(landGeometry.coordinates);
+
+const out = { type: "FeatureCollection", features, land: landGeometry };
 writeFileSync("./src/data/mediterranean.geo.json", JSON.stringify(out));
 console.log(`Wrote ${features.length} merged regions:`, features.map((f) => f.properties.region));

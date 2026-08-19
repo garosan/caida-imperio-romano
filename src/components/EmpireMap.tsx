@@ -16,8 +16,16 @@ interface RegionFeature {
   geometry: GeoJSON.Geometry;
 }
 
+interface MediterraneanGeo {
+  type: "FeatureCollection";
+  features: RegionFeature[];
+  land: GeoJSON.Geometry;
+}
+
 const WIDTH = 860;
 const HEIGHT = 580;
+
+const LAND_FILL = "#3a4139";
 
 const NOMBRES: Record<RegionId, string> = {
   britannia: "Britania",
@@ -33,9 +41,9 @@ const NOMBRES: Record<RegionId, string> = {
 const OCCIDENTE: RegionId[] = ["britannia", "galia", "hispania", "italia", "africa"];
 
 export default function EmpireMap({ regionesPerdidas, dividido }: EmpireMapProps) {
-  const geo = mediterraneanGeo as unknown as { features: RegionFeature[] };
+  const geo = mediterraneanGeo as unknown as MediterraneanGeo;
 
-  const { path, labels } = useMemo(() => {
+  const { path, land, labels } = useMemo(() => {
     const projection = geoMercator().fitExtent(
       [
         [16, 16],
@@ -44,6 +52,7 @@ export default function EmpireMap({ regionesPerdidas, dividido }: EmpireMapProps
       geo as unknown as GeoJSON.FeatureCollection
     );
     const pathGen = geoPath(projection);
+    const land = pathGen({ type: "Feature", geometry: geo.land, properties: {} }) ?? undefined;
 
     const labels: Partial<Record<RegionId, [number, number]>> = {};
     for (const f of geo.features) {
@@ -56,7 +65,7 @@ export default function EmpireMap({ regionesPerdidas, dividido }: EmpireMapProps
     if (labels.italia) labels.italia = [labels.italia[0] + 14, labels.italia[1] - 6];
     if (labels.iliria) labels.iliria = [labels.iliria[0] - 6, labels.iliria[1]];
 
-    return { path: pathGen, labels };
+    return { path: pathGen, land, labels };
   }, [geo]);
 
   return (
@@ -69,36 +78,49 @@ export default function EmpireMap({ regionesPerdidas, dividido }: EmpireMapProps
       >
         <defs>
           <radialGradient id="sea" cx="50%" cy="35%" r="80%">
-            <stop offset="0%" stopColor="#17323f" />
+            <stop offset="0%" stopColor="#1c3a48" />
             <stop offset="100%" stopColor="#0a1a22" />
           </radialGradient>
-          <filter id="paper" x="-5%" y="-5%" width="110%" height="110%">
-            <feDropShadow dx="0" dy="0" stdDeviation="0.6" floodColor="#000" floodOpacity="0.35" />
-          </filter>
         </defs>
 
         <rect x="0" y="0" width={WIDTH} height={HEIGHT} fill="url(#sea)" />
+
+        {/* Neutral backdrop: every landmass in view, so provinces read as real
+            geography instead of isolated shapes floating in the sea. */}
+        <path d={land} fill={LAND_FILL} stroke="#4d564a" strokeWidth={0.5} />
 
         {geo.features.map((f) => {
           const region = f.properties.region;
           const perdida = regionesPerdidas.includes(region);
           const esOccidente = OCCIDENTE.includes(region);
-          let fill = "#c9a86a";
-          if (perdida) {
-            fill = "#33383f";
-          } else if (dividido) {
-            fill = esOccidente ? "#9a6a3f" : "#3f7f92";
-          }
           const d = path(f as unknown as GeoJSON.Feature) ?? undefined;
+
+          if (perdida) {
+            // Lost provinces sink back into the neutral backdrop — only a dashed
+            // "ghost" outline remains, showing where Roman control used to reach.
+            return (
+              <path
+                key={region}
+                d={d}
+                fill={LAND_FILL}
+                stroke="#9a6a3f"
+                strokeWidth={1.25}
+                strokeDasharray="4 3"
+                opacity={0.85}
+                className="transition-all duration-700 ease-out"
+              />
+            );
+          }
+
+          const fill = !dividido ? "#c9a86a" : esOccidente ? "#9a6a3f" : "#3f7f92";
           return (
             <path
               key={region}
               d={d}
               fill={fill}
-              stroke={perdida ? "#585d64" : "#f3e6c8"}
-              strokeWidth={perdida ? 0.6 : 1}
-              opacity={perdida ? 0.5 : 0.95}
-              filter="url(#paper)"
+              stroke="#f3e6c8"
+              strokeWidth={1}
+              opacity={0.95}
               className="transition-all duration-700 ease-out"
             />
           );
@@ -116,7 +138,7 @@ export default function EmpireMap({ regionesPerdidas, dividido }: EmpireMapProps
               y={pos[1]}
               textAnchor="middle"
               fontSize="13"
-              fill={perdida ? "#9aa0a6" : "#fdf6e3"}
+              fill={perdida ? "#c7ac8f" : "#fdf6e3"}
               className="pointer-events-none select-none transition-opacity duration-700"
               style={{ fontFamily: "serif", paintOrder: "stroke", stroke: "#0a1a22", strokeWidth: 3 }}
             >
@@ -126,7 +148,7 @@ export default function EmpireMap({ regionesPerdidas, dividido }: EmpireMapProps
         })}
       </svg>
 
-      <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-stone-400">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-stone-400">
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-sm bg-[#c9a86a]" /> Imperio unido
         </span>
@@ -137,7 +159,11 @@ export default function EmpireMap({ regionesPerdidas, dividido }: EmpireMapProps
           <span className="inline-block h-3 w-3 rounded-sm bg-[#3f7f92]" /> Imperio de Oriente
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-sm bg-[#33383f] opacity-60" /> Territorio perdido
+          <span
+            className="inline-block h-3 w-3 rounded-sm"
+            style={{ background: LAND_FILL, boxShadow: "inset 0 0 0 1.5px #9a6a3f" }}
+          />
+          Territorio perdido
         </span>
       </div>
       <p className="mt-2 text-xs text-stone-500 italic">
